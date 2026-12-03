@@ -16,7 +16,6 @@ import asyncio
 # ==========================================================
 
 from pyrogram import enums, errors, filters, types
-from pyrogram.parser import html
 
 from Elevenyts import app, config, db, lang
 from Elevenyts.helpers import buttons, utils
@@ -141,28 +140,21 @@ async def start(_, message: types.Message):
     key = buttons.start_key(message.lang, private)
     if private:
         _text = _text.replace("🕊️", "😎").replace("✨", "🤩")
-    if private:
-        _text, html_entities = html.parse(_text)
-        entities = sorted(
-            html_entities + make_custom_emoji_entities(_text),
-            key=lambda entity: entity.offset,
-        )
-    else:
-        entities = []
+    entities = []
     media = await db.cache.find_one({"_id": "start_welcome_media"}) if private else None
     try:
         photo = media.get("file_id") if private and media and media.get("type") == "photo" else config.START_IMG
         await message.reply_photo(
             photo=photo,
             caption=_text,
-            caption_entities=entities,
+            parse_mode=enums.ParseMode.HTML,
             reply_markup=key,
         )
     except Exception as e:
         print(f"Start media error: {e}")
         await message.reply_text(
             text=_text,
-            entities=entities,
+            parse_mode=enums.ParseMode.HTML,
             reply_markup=key,
             quote=not private,
         )
