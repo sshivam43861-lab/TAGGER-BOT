@@ -87,3 +87,23 @@ async def setstreamphoto(_, message: types.Message):
 async def resetstreamphoto(_, message: types.Message):
     await db.cache.delete_one({"_id": STREAM_KEY})
     await message.reply_text("✅ Streaming photo reset to default.")
+
+
+STICKER_KEY = "start_welcome_sticker"
+
+@app.on_message(filters.command("setstartsticker") & filters.private & app.sudo_filter)
+async def setstartsticker(_, message: types.Message):
+    replied = message.reply_to_message
+    if not replied or not replied.sticker:
+        return await message.reply_text("Reply to a sticker with /setstartsticker.")
+    await db.cache.update_one(
+        {"_id": STICKER_KEY},
+        {"$set": {"file_id": replied.sticker.file_id}},
+        upsert=True,
+    )
+    await message.reply_text("✅ Start sticker saved.")
+
+@app.on_message(filters.command("resetstartsticker") & filters.private & app.sudo_filter)
+async def resetstartsticker(_, message: types.Message):
+    await db.cache.delete_one({"_id": STICKER_KEY})
+    await message.reply_text("✅ Start sticker removed.")

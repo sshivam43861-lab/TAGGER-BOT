@@ -1,3 +1,4 @@
+import asyncio
 # ==========================================================
 # Copyright (c) 2026 ArtistBots
 # All Rights Reserved.
@@ -107,6 +108,29 @@ async def start(_, message: types.Message):
     private = message.chat.type == enums.ChatType.PRIVATE
 
     # Choose appropriate welcome message
+    if message.chat.type == enums.ChatType.PRIVATE:
+        frames = [
+            "୨ৎ 𐙚 𝑾𝒆𝒍𝒄𝒐𝒎𝒆 𝑩𝒂𝒃𝒚 🎀",
+            "୨୧ 𝑴𝒚𝒓𝒂 𝑴𝒖𝒔𝒊𝒄 🎀",
+            "𓂃 𝑺𝒕𝒂𝒓𝒕𝒆𝒅 ✨",
+            "𝑹 𝑬 𝒀 𝑽 𝑬 𝑵 ⚡",
+            "୨ৎ 𝑷𝒊𝒏𝒈! 🌷",
+        ]
+        anim = await message.reply_text(frames[0])
+        for frame in frames[1:]:
+            await asyncio.sleep(0.07)
+            await anim.edit_text(frame)
+        await asyncio.sleep(0.07)
+        await anim.delete()
+
+    if message.chat.type == enums.ChatType.PRIVATE:
+        sticker = await db.cache.find_one({"_id": "start_welcome_sticker"})
+        if sticker and sticker.get("file_id"):
+            try:
+                await message.reply_sticker(sticker["file_id"])
+            except Exception as e:
+                print(f"Start sticker error: {e}")
+
     _text = (
         message.lang["start_pm"].format(message.from_user.first_name, app.name)
         if private

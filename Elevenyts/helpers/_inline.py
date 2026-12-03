@@ -76,28 +76,18 @@ class Inline:
                 ]
             )
 
-            # Main control buttons row
+            # Support and Close buttons replace the four playback controls.
             keyboard.append(
                 [
                     self.ikb(
-                        text="▷",
-                        callback_data=f"controls resume {chat_id}",
-                        style=ButtonStyle.PRIMARY,
+                        text="𝑺𝒖𝒑𝒑𝒐𝒓𝒕",
+                        url="https://t.me/RnMusicUpdates",
+                        style=ButtonStyle.SUCCESS,
                     ),
                     self.ikb(
-                        text="▶",
-                        callback_data=f"controls skip {chat_id}",
-                        style=ButtonStyle.PRIMARY,
-                    ),
-                    self.ikb(
-                        text="↻",
-                        callback_data=f"controls replay {chat_id}",
-                        style=ButtonStyle.PRIMARY,
-                    ),
-                    self.ikb(
-                        text="□",
-                        callback_data=f"controls stop {chat_id}",
-                        style=ButtonStyle.PRIMARY,
+                        text="𝑪𝒍𝒐𝒔𝒆",
+                        callback_data=f"controls close {chat_id}",
+                        style=ButtonStyle.DANGER,
                     ),
                 ]
             )
