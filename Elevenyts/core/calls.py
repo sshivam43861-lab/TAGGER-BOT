@@ -201,11 +201,13 @@ class TgCall(PyTgCalls):
         # - Otherwise: send to same chat as audio
         target_chat_for_messages = message_chat_id if message_chat_id else chat_id
 
-        # Generate thumbnail only if THUMB_GEN is enabled, otherwise use default
-        if config.THUMB_GEN and isinstance(media, Track):
-            _thumb = await thumb.generate(media)
-        else:
-            _thumb = config.DEFAULT_THUMB
+        # Use the same owner-configured photo for every streaming view.
+        _stream_photo = await db.cache.find_one({"_id": "stream_photo"})
+        _thumb = (
+            _stream_photo.get("file_id")
+            if _stream_photo and _stream_photo.get("file_id")
+            else config.DEFAULT_THUMB
+        )
 
         if not media.file_path:
             if message:

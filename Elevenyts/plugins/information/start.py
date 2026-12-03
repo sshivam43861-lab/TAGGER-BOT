@@ -119,21 +119,13 @@ async def start(_, message: types.Message):
     entities = make_custom_emoji_entities(_text) if private else []
     media = await db.cache.find_one({"_id": "start_welcome_media"}) if private else None
     try:
-        if private and media and media.get("type") == "video":
-            await message.reply_video(
-                video=media["file_id"],
-                caption=_text,
-                caption_entities=entities,
-                reply_markup=key,
-            )
-        else:
-            photo = media.get("file_id") if private and media and media.get("type") == "photo" else config.START_IMG
-            await message.reply_photo(
-                photo=photo,
-                caption=_text,
-                caption_entities=entities,
-                reply_markup=key,
-            )
+        photo = media.get("file_id") if private and media and media.get("type") == "photo" else config.START_IMG
+        await message.reply_photo(
+            photo=photo,
+            caption=_text,
+            caption_entities=entities,
+            reply_markup=key,
+        )
     except Exception as e:
         print(f"Start media error: {e}")
         await message.reply_text(

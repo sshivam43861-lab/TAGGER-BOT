@@ -10,12 +10,12 @@ async def startmedia_status(_, message: types.Message):
     if not doc:
         return await message.reply_text(
             "No custom start media saved yet.\n"
-            "Reply to a photo with /setstartphoto or a video with /setstartvideo."
+            "Reply to a photo with /setstartphoto."
         )
 
     return await message.reply_text(
         f"Current saved media: <b>{doc.get('type', 'unknown')}</b>\n"
-        "Use /setstartphoto or /setstartvideo by replying to the media you want."
+        "Use /setstartphoto by replying to the photo you want."
     )
 
 
@@ -34,21 +34,6 @@ async def setstartphoto(_, message: types.Message):
     )
     await message.reply_text("✅ Start photo saved.")
 
-
-@app.on_message(filters.command("setstartvideo") & filters.private & filters.user(app.owner))
-async def setstartvideo(_, message: types.Message):
-    replied = message.reply_to_message
-    if not replied or not replied.video:
-        return await message.reply_text(
-            "Reply to a video with /setstartvideo."
-        )
-
-    await db.cache.update_one(
-        {"_id": MEDIA_KEY},
-        {"$set": {"type": "video", "file_id": replied.video.file_id}},
-        upsert=True,
-    )
-    await message.reply_text("✅ Start video saved.")
 
 @app.on_message(filters.command("checkemoji") & filters.private & filters.user(app.owner))
 async def checkemoji(_, message: types.Message):
@@ -74,3 +59,31 @@ async def checkemoji(_, message: types.Message):
         for e in custom
     )
     await message.reply_text(f"<b>Custom Emoji IDs:</b>\n<code>{result}</code>")
+
+
+@app.on_message(filters.command("resetstartphoto") & filters.private & filters.user(app.owner))
+async def resetstartphoto(_, message: types.Message):
+    await db.cache.delete_one({"_id": MEDIA_KEY})
+    await message.reply_text("✅ Start photo reset to default.")
+
+
+STREAM_KEY = "stream_photo"
+
+
+@app.on_message(filters.command("setstreamphoto") & filters.private & filters.user(app.owner))
+async def setstreamphoto(_, message: types.Message):
+    replied = message.reply_to_message
+    if not replied or not replied.photo:
+        return await message.reply_text("Reply to a photo with /setstreamphoto.")
+    await db.cache.update_one(
+        {"_id": STREAM_KEY},
+        {"$set": {"file_id": replied.photo.file_id}},
+        upsert=True,
+    )
+    await message.reply_text("✅ Streaming photo saved.")
+
+
+@app.on_message(filters.command("resetstreamphoto") & filters.private & filters.user(app.owner))
+async def resetstreamphoto(_, message: types.Message):
+    await db.cache.delete_one({"_id": STREAM_KEY})
+    await message.reply_text("✅ Streaming photo reset to default.")
