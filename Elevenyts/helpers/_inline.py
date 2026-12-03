@@ -104,6 +104,23 @@ class Inline:
 
         return self.ikm(keyboard)
 
+    def streaming_markup(self, chat_id: int) -> types.InlineKeyboardMarkup:
+        """Buttons shown below the streaming photo."""
+        return self.ikm([
+            [
+                self.ikb(
+                    text="𝑺𝒖𝒑𝒑𝒐𝒓𝒕",
+                    url="https://t.me/RnMusicUpdates",
+                    style=ButtonStyle.SUCCESS,
+                ),
+                self.ikb(
+                    text="𝑪𝒍𝒐𝒔𝒆",
+                    callback_data=f"controls close {chat_id}",
+                    style=ButtonStyle.DANGER,
+                ),
+            ]
+        ])
+
     def help_markup(
         self, _lang: dict, back: bool = False
     ) -> types.InlineKeyboardMarkup:

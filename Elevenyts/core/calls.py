@@ -74,7 +74,7 @@ class TgCall(PyTgCalls):
         except Exception:
             return None
 
-    async def _send_photo_with_retry(self, chat_id: int, photo, caption: str, reply_markup):
+    async def _send_photo_with_retry(self, chat_id: int, photo, caption: str, reply_markup, has_spoiler: bool = False):
         """Send photo with FloodWait handling."""
         try:
             return await app.send_photo(
@@ -82,6 +82,7 @@ class TgCall(PyTgCalls):
                 photo=photo,
                 caption=caption,
                 reply_markup=reply_markup,
+                has_spoiler=has_spoiler,
             )
         except errors.FloodWait as fw:
             await asyncio.sleep(fw.value + 1)
@@ -91,6 +92,7 @@ class TgCall(PyTgCalls):
                     photo=photo,
                     caption=caption,
                     reply_markup=reply_markup,
+                    has_spoiler=has_spoiler,
                 )
             except Exception:
                 return None
@@ -388,9 +390,9 @@ class TgCall(PyTgCalls):
                         total_time = time_module.strftime(
                             '%M:%S', time_module.gmtime(duration))
                     timer_text = f"{played_time} {timer_bar} {total_time}"
-                    keyboard = buttons.controls(chat_id, timer=timer_text)
+                    keyboard = buttons.streaming_markup(chat_id)
                 else:
-                    keyboard = buttons.controls(chat_id)
+                    keyboard = buttons.streaming_markup(chat_id)
 
                 if message:
                     try:
@@ -403,6 +405,7 @@ class TgCall(PyTgCalls):
                                       photo=_thumb,
                     caption=text,
                     reply_markup=keyboard,
+                    has_spoiler=True,
                 )
                 if sent_photo:
                     media.message_id = sent_photo.id

@@ -84,13 +84,17 @@ async def _controls(_, query: types.CallbackQuery):
     qaction = len(args) == 4
     user = query.from_user.mention
 
-    # Handle close action first - allow any user to delete the message (no popup notification)
+    # Allow anyone to close the streaming view.
     if action == "close":
         await query.answer()
         try:
             await query.message.delete()
         except Exception:
             pass
+        await app.send_message(
+            chat_id,
+            f"🔴 <b>𝑪𝒍𝒐𝒔𝒆𝒅 𝒃𝒚</b> {user}",
+        )
         return
 
     # Check admin permissions for all other controls
