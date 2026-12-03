@@ -16,6 +16,7 @@ import asyncio
 # ==========================================================
 
 from pyrogram import enums, errors, filters, types
+from pyrogram.parser import html
 
 from Elevenyts import app, config, db, lang
 from Elevenyts.helpers import buttons, utils
@@ -132,7 +133,7 @@ async def start(_, message: types.Message):
                 print(f"Start sticker error: {e}")
 
     _text = (
-        message.lang["start_pm"].format(message.from_user.first_name, app.name)
+        message.lang["start_pm"].format(message.from_user.first_name or message.from_user.username or "there", app.name)
         if private
         else message.lang["start_gp"].format(app.name)
     )
@@ -140,7 +141,14 @@ async def start(_, message: types.Message):
     key = buttons.start_key(message.lang, private)
     if private:
         _text = _text.replace("🕊️", "😎").replace("✨", "🤩")
-    entities = make_custom_emoji_entities(_text) if private else []
+    if private:
+        _text, html_entities = html.parse(_text)
+        entities = sorted(
+            html_entities + make_custom_emoji_entities(_text),
+            key=lambda entity: entity.offset,
+        )
+    else:
+        entities = []
     media = await db.cache.find_one({"_id": "start_welcome_media"}) if private else None
     try:
         photo = media.get("file_id") if private and media and media.get("type") == "photo" else config.START_IMG
