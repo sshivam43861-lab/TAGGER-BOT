@@ -205,21 +205,78 @@ def detect_mood(*texts) -> str:
     return mood if best > 0 else ""
 
 
+
 def detect_lang(*texts) -> str:
-    t = " ".join(x or "" for x in texts).lower()
-    if re.search(r"[\u0a00-\u0a7f]", t) or any(
-        w in t for w in ("punjabi", "sidhu", "diljit", "ap dhillon", "karan aujla", "jass")
-    ):
+    """Return a language only when there is a reasonably clear signal."""
+    t = " ".join(str(x or "") for x in texts).lower()
+
+    if re.search(r"[\u0a00-\u0a7f]", t):
         return "punjabi"
-    if re.search(r"[\u0900-\u097f]", t) or any(
-        w in t for w in (
-            "hindi", "bollywood", "arijit", "ishq", "pyar", "dil", "tum", "tera",
-            "tere", "mera", "mere", "hai", "kya", "bina", "jaan", "sanam",
-            "kabhi", "zindagi", "dard", "yaad", "raat", "aankhon", "mohabbat",
-        )
-    ):
+    if re.search(r"[\u0900-\u097f]", t):
         return "hindi"
-    return "english"
+
+    punjabi = (
+        "punjabi", "sidhu moose", "diljit", "ap dhillon",
+        "karan aujla", "shubh", "amrinder gill", "gippy",
+        "jazzy b", "jass manak", "jassie gill", "sartaj",
+        "babbu maan", "harrdy sandhu", "guru randhawa",
+    )
+    hindi = (
+        "hindi", "bollywood", "arijit", "shreya ghoshal",
+        "sonu nigam", "kishore kumar", "lata mangeshkar",
+        "udit narayan", "jubin nautiyal", "atif aslam",
+        "vishal mishra", "darshan raval", "armaan malik",
+        "ishq", "pyaar", "pyar", "mohabbat", "tum hi",
+        "tere bina", "zindagi", "dard", "yaad", "aankhon",
+        "kabhi", "sanam", "sajna", "mera", "mere", "teri",
+        "hain", "hai kya",
+    )
+    english = (
+        "english", "hollywood", "taylor swift", "ed sheeran",
+        "justin bieber", "ariana grande", "weeknd",
+        "bruno mars", "billie eilish", "dua lipa",
+        "eminem", "coldplay", "imagine dragons",
+    )
+
+    if any(w in t for w in punjabi):
+        return "punjabi"
+    if any(w in t for w in hindi):
+        return "hindi"
+    if any(w in t for w in english):
+        return "english"
+    return "unknown"
+
+
+def language_conflict(anchor_title, anchor_channel, cand_title, cand_channel=""):
+    """Reject only when both languages are confidently identified."""
+    source = detect_lang(anchor_title, anchor_channel)
+    candidate = detect_lang(cand_title, cand_channel)
+    return source != "unknown" and candidate != "unknown" and source != candidate
+
+
+def candidate_score(anchor_title, anchor_channel, cand_title, cand_channel=""):
+    """Higher score means a closer language, mood and artist match."""
+    source_lang = detect_lang(anchor_title, anchor_channel)
+    cand_lang = detect_lang(cand_title, cand_channel)
+    score = 0
+
+    if source_lang != "unknown" and cand_lang == source_lang:
+        score += 8
+
+    source_mood = detect_mood(anchor_title, anchor_channel)
+    cand_moods = _score(cand_title)
+
+    if source_mood:
+        score += 5 if cand_moods.get(source_mood, 0) else 0
+        if any(cand_moods.get(bad, 0) for bad in _CLASH.get(source_mood, ())):
+            score -= 6
+
+    source_artist = (anchor_channel or "").strip().lower()
+    candidate_artist = (cand_channel or "").strip().lower()
+    if source_artist and candidate_artist and source_artist == candidate_artist:
+        score += 3
+
+    return score
 
 
 def is_junk(title: str) -> bool:
@@ -228,29 +285,39 @@ def is_junk(title: str) -> bool:
 
 
 def wrong_vibe(anchor_title: str, anchor_channel: str, cand_title: str) -> bool:
-    """True if the candidate clearly has the opposite mood of the anchor."""
-    mood = detect_mood(anchor_title)
+    """Reject a clearly conflicting mood, not an uncertain recommendation."""
+    mood = detect_mood(anchor_title, anchor_channel)
     if not mood:
         return False
     cand = _score(cand_title)
     own = cand.get(mood, 0)
-    for bad in _CLASH.get(mood, ()):
-        if cand.get(bad, 0) > own:
-            return True
-    return False
+    return any(cand.get(bad, 0) > own for bad in _CLASH.get(mood, ()))
 
 
 def mood_queries(title: str, channel: str = "") -> list:
-    """Fallback searches (used only if YouTube's Mix gave nothing)."""
-    mood = detect_mood(title, channel) or "romantic"
+    """Build fallback searches without inventing English or romantic defaults."""
+    mood = detect_mood(title, channel)
     lang = detect_lang(title, channel)
-    base = {
+
+    mood_terms = {
         "sad": "sad songs",
         "party": "party songs",
         "romantic": "romantic songs",
         "chill": "lofi chill songs",
-    }[mood]
-    qs = [f"{lang} {base}", f"best {lang} {base} official audio"]
+    }
+    base = mood_terms.get(mood, "songs")
+
+    qs = []
+    if lang != "unknown":
+        qs.append(f"{lang} {base}")
+        qs.append(f"best {lang} {base} official audio")
+    elif mood:
+        qs.append(base)
+        qs.append(f"best {base} official audio")
+
+    if title:
+        qs.append(f"songs similar to {title}")
     if channel:
-        qs.append(f"{channel} {base}")
-    return qs
+        qs.append(f"{channel} similar songs")
+
+    return list(dict.fromkeys(qs))

@@ -645,8 +645,10 @@ class TgCall(PyTgCalls):
                 continue
         return out
 
-    def _autoplay_accept(self, chat_id: int, anchor, vid, title, duration) -> bool:
-        """Is this search/mix result a good next song?"""
+    def _autoplay_accept(
+        self, chat_id: int, anchor, vid, title, duration, channel=""
+    ) -> bool:
+        """Reject duplicates and confidently mismatched recommendations."""
         if not vid or autoplay.was_played(chat_id, vid):
             return False
         if autoplay.is_same_song(chat_id, title):
@@ -661,10 +663,13 @@ class TgCall(PyTgCalls):
             return False
         if sec < 90 or sec > min(config.DURATION_LIMIT, 600):
             return False
-        if anchor and autoplay.wrong_vibe(
-            getattr(anchor, "title", ""), getattr(anchor, "channel_name", ""), title
-        ):
-            return False
+        if anchor:
+            at = getattr(anchor, "title", "")
+            ac = getattr(anchor, "channel_name", "")
+            if autoplay.language_conflict(at, ac, title, channel):
+                return False
+            if autoplay.wrong_vibe(at, ac, title):
+                return False
         return True
 
     async def _autoplay_candidates(self, chat_id: int) -> list:
@@ -689,7 +694,10 @@ class TgCall(PyTgCalls):
                 vid = m["id"]
                 if vid in seen:
                     continue
-                if self._autoplay_accept(chat_id, anchor, vid, m["title"], m["duration"]):
+                if self._autoplay_accept(
+                    chat_id, anchor, vid, m["title"], m["duration"],
+                    m.get("channel") or "",
+                ):
                     seen.add(vid)
                     found.append(m)
 
@@ -717,6 +725,17 @@ class TgCall(PyTgCalls):
                 if len(found) >= 6:
                     break
 
+        if anchor:
+            found.sort(
+                key=lambda m: autoplay.candidate_score(
+                    getattr(anchor, "title", ""),
+                    getattr(anchor, "channel_name", ""),
+                    m.get("title", ""),
+                    m.get("channel") or "",
+                ),
+                reverse=True,
+            )
+
         tracks = []
         for m in found:
             try:
@@ -742,10 +761,7 @@ class TgCall(PyTgCalls):
         if not candidates:
             return None
 
-        head = candidates[:5]
-        random.shuffle(head)
-        candidates = head + candidates[5:]
-
+        # Candidates are already ranked by similarity.
         for track in candidates[:6]:
             track.user = "Autoplay"
             try:
